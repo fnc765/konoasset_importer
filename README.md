@@ -131,6 +131,26 @@ local_importer\build_windows.bat
 
 生成物は `local_importer\portable\KonoAssetBulkImporter.exe` です。インストール不要のポータブル版として使えます。
 
+## GitHub ActionsでWindowsポータブル版をドラフト公開
+
+`.github/workflows/build-windows-portable-draft-release.yml` を使うと、GitHub Actions上で `local_importer\build_windows.bat` を実行し、その結果をドラフトリリースとして公開できます。
+
+- 手動実行: GitHub の `Actions` から `Build Windows Portable Draft Release` を選んで `Run workflow`
+- `tag_name`: `v0.3.1` のようなリリースタグ
+- `release_name`: 空欄なら `KonoAssetBulkImporter <tag>` を自動使用
+- `target_commitish`: 空欄なら実行時点のコミットを対象にする
+- `prerelease`: 必要な場合だけON
+
+ワークフローは次を自動で行います。
+
+- `windows-latest` 上で `local_importer\build_windows.bat` を実行
+- `KonoAssetBulkImporter-<tag>-windows-portable.zip` を作成
+- `.sha256` を同時生成
+- GitHub のドラフトリリースを新規作成、または同じタグのドラフトを更新
+- リリース文に README 内の `## vX.Y.Z ...` セクションを見つけて先頭に差し込み、その後ろに GitHub の自動生成リリースノートを付与
+
+また、`v*` タグを push した場合も同じワークフローが自動実行されます。
+
 ## テスト
 
 ```bash

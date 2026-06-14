@@ -1,0 +1,200 @@
+name: Build Windows Portable Draft Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag. Example: v0.3.1"
+        required: true
+        type: string
+      release_name:
+        description: "Release title. Leave blank to use the default."
+        required: false
+        type: string
+      target_commitish:
+        description: "Branch, tag, or commit SHA to release. Leave blank for the current commit."
+        required: false
+        type: string
+      prerelease:
+        description: "Create the release as a prerelease."
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-draft-release:
+    runs-on: windows-latest
+    env:
+      APP_NAME: KonoAssetBulkImporter
+
+    steps:
+      - name: Resolve release metadata
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag_name }}".Trim()
+            $releaseName = "${{ inputs.release_name }}".Trim()
+            $target = "${{ inputs.target_commitish }}".Trim()
+            $prerelease = "${{ inputs.prerelease }}"
+          } else {
+            $tag = "${{ github.ref_name }}".Trim()
+            $releaseName = ""
+            $target = "${{ github.sha }}"
+            $prerelease = "false"
+          }
+
+          if (-not $tag) {
+            throw "tag_name is required."
+          }
+
+          if (-not $releaseName) {
+            $releaseName = "$env:APP_NAME $tag"
+          }
+
+          if (-not $target) {
+            $target = "${{ github.sha }}"
+          }
+
+          $version = if ($tag.StartsWith("v")) { $tag.Substring(1) } else { $tag }
+          $safeTag = $tag -replace '[^0-9A-Za-z._-]+', '-'
+          $packageBase = "$env:APP_NAME-$safeTag-windows-portable"
+
+          "tag_name=$tag" >> $env:GITHUB_OUTPUT
+          "release_name=$releaseName" >> $env:GITHUB_OUTPUT
+          "target_commitish=$target" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "package_base=$packageBase" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout target
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ steps.meta.outputs.target_commitish }}
+
+      - name: Detect previous tag
+        id: previous
+        shell: pwsh
+        run: |
+          $currentTag = "${{ steps.meta.outputs.tag_name }}"
+          $previousTag = ""
+          $tags = @(git tag --sort=-version:refname)
+
+          if ($tags.Count -gt 0) {
+            $previousTag = $tags | Where-Object { $_ -ne $currentTag } | Select-Object -First 1
+          }
+
+          "previous_tag_name=$previousTag" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build portable Windows app
+        shell: cmd
+        run: local_importer\build_windows.bat
+
+      - name: Package release files
+        id: package
+        shell: pwsh
+        run: |
+          $releaseDir = Join-Path $env:GITHUB_WORKSPACE "release"
+          $stageDir = Join-Path $releaseDir "${{ steps.meta.outputs.package_base }}"
+          $zipPath = Join-Path $releaseDir "${{ steps.meta.outputs.package_base }}.zip"
+          $hashPath = "$zipPath.sha256"
+
+          if (Test-Path -LiteralPath $releaseDir) {
+            Remove-Item -LiteralPath $releaseDir -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+          Copy-Item -LiteralPath "local_importer\portable\KonoAssetBulkImporter.exe" -Destination (Join-Path $stageDir "KonoAssetBulkImporter.exe")
+          Copy-Item -LiteralPath "local_importer\README_LOCAL_IMPORTER.md" -Destination (Join-Path $stageDir "README_LOCAL_IMPORTER.md")
+
+          Compress-Archive -LiteralPath $stageDir -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $zipPath)" | Set-Content -LiteralPath $hashPath -Encoding ascii
+
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "zip_name=$(Split-Path -Leaf $zipPath)" >> $env:GITHUB_OUTPUT
+          "hash_path=$hashPath" >> $env:GITHUB_OUTPUT
+          "hash_name=$(Split-Path -Leaf $hashPath)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable-${{ steps.meta.outputs.package_base }}
+          path: |
+            ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.hash_path }}
+
+      - name: Generate release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notesPath = Join-Path $env:RUNNER_TEMP "release_notes.md"
+          .\.github\scripts\compose-release-notes.ps1 `
+            -Repository "${{ github.repository }}" `
+            -TagName "${{ steps.meta.outputs.tag_name }}" `
+            -ReleaseName "${{ steps.meta.outputs.release_name }}" `
+            -TargetCommitish "${{ steps.meta.outputs.target_commitish }}" `
+            -PreviousTagName "${{ steps.previous.outputs.previous_tag_name }}" `
+            -AssetName "${{ steps.package.outputs.zip_name }}" `
+            -RunUrl "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" `
+            -OutputPath $notesPath
+
+      - name: Create or update draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $notesPath = Join-Path $env:RUNNER_TEMP "release_notes.md"
+          $payloadPath = Join-Path $env:RUNNER_TEMP "release_payload.json"
+          $tag = "${{ steps.meta.outputs.tag_name }}"
+          $repo = "${{ github.repository }}"
+          $isPrerelease = "${{ steps.meta.outputs.prerelease }}" -eq "true"
+
+          $payload = @{
+            tag_name = $tag
+            target_commitish = "${{ steps.meta.outputs.target_commitish }}"
+            name = "${{ steps.meta.outputs.release_name }}"
+            body = (Get-Content -Raw -LiteralPath $notesPath)
+            draft = $true
+            prerelease = $isPrerelease
+          } | ConvertTo-Json -Depth 10
+
+          [System.IO.File]::WriteAllText(
+            $payloadPath,
+            $payload,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          $existingRelease = $null
+          try {
+            $existingReleaseJson = gh api "repos/$repo/releases/tags/$tag" 2>$null
+            if ($existingReleaseJson) {
+              $existingRelease = $existingReleaseJson | ConvertFrom-Json
+            }
+          } catch {
+            $existingRelease = $null
+          }
+
+          if ($existingRelease) {
+            gh api --method PATCH "repos/$repo/releases/$($existingRelease.id)" --input $payloadPath | Out-Null
+          } else {
+            gh api --method POST "repos/$repo/releases" --input $payloadPath | Out-Null
+          }
+
+          gh release upload $tag "${{ steps.package.outputs.zip_path }}" "${{ steps.package.outputs.hash_path }}" --clobber
