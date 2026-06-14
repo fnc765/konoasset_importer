@@ -2,6 +2,13 @@
 
 AssetConnectを経由せず、BOOTH購入履歴のスキャン結果と既存ローカルフォルダを照合して、KonoAssetのデータ移行インポート用フォルダを作成するツールです。
 
+## KonoAssetとの関係
+
+- KonoAsset本体は [siloneco/KonoAsset](https://github.com/siloneco/KonoAsset) で公開されている、silonecoさんとcontributorsによる別プロジェクトです。
+- このリポジトリは、KonoAssetのデータ移行機能向けフォルダを作成するための非公式補助ツールです。
+- このリポジトリにはKonoAsset本体のソースコードやバイナリは含まれません。KonoAsset本体は別途、公式リポジトリまたはそのReleasesから入手してください。
+- `KonoAsset` という名称は、対応先と互換用途を説明する目的でのみ使用しています。
+
 ## 構成
 
 ```text
@@ -13,6 +20,7 @@ local_importer/         booth-scan.json とローカルフォルダから KonoAs
 
 - Chromeの拡張機能ページでデベロッパーモードをONにし、`chrome_booth_scanner/` を「パッケージ化されていない拡張機能を読み込む」で追加します。
 - ローカルGUIツールは `python local_importer/main.py` で起動できます。Windows向けのexeが必要な場合は後述の `build_windows.bat` を使います。
+- KonoAsset本体は別途 [siloneco/KonoAsset](https://github.com/siloneco/KonoAsset) から入手してください。
 
 ## 使い方
 
@@ -64,7 +72,7 @@ Chrome拡張のポップアップでは、次の操作ができます。
 
 ### 6. KonoAssetの `データの移行` から読み込む
 
-KonoAsset側で `データの移行` を開き、手順5で作った内容に応じて次を選びます。
+[KonoAsset](https://github.com/siloneco/KonoAsset) 側で `データの移行` を開き、手順5で作った内容に応じて次を選びます。
 
 - フォルダをそのまま作成した場合: `フォルダからインポート`
 - `zipも作る` をONにしてzipを作成した場合: `ZIPファイルからインポート`
@@ -147,3 +155,9 @@ PYTHONPATH=. python -m unittest discover -s tests -v
 
 親フォルダが追加済みの場合、子フォルダは同じKonoAssetアセット内に重複コピーされないように追加をブロックします。
 逆に子フォルダが追加済みの状態で親フォルダを追加した場合は、子フォルダを外して親フォルダ1つに置き換えます。
+
+## License
+
+このリポジトリはMIT Licenseで提供します。詳細は [LICENSE](LICENSE) を参照してください。
+
+KonoAsset本体は別プロジェクトであり、上流側のMIT Licenseに従います。第三者プロジェクトとの関係は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめています。

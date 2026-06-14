@@ -1,5 +1,12 @@
 # KonoAsset Bulk Importer
 
+## KonoAssetとの関係
+
+- KonoAsset本体は [siloneco/KonoAsset](https://github.com/siloneco/KonoAsset) で公開されている、silonecoさんとcontributorsによる別プロジェクトです。
+- このツールはKonoAssetのデータ移行機能向けフォルダを作成する非公式補助ツールです。
+- この配布物にはKonoAsset本体は含まれません。KonoAsset本体は別途入手してください。
+- `KonoAsset` という名称は、対応先と互換用途を説明する目的でのみ使用しています。
+
 ## 使い方
 
 1. Chrome拡張から出力した `booth-scan.json` を選択
