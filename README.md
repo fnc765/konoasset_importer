@@ -9,41 +9,71 @@ chrome_booth_scanner/   BOOTHライブラリ・注文詳細・商品ページを
 local_importer/         booth-scan.json とローカルフォルダから KonoAsset import folder を作るGUIツール
 ```
 
-## 基本フロー
+## 事前準備
 
-```text
-Chrome拡張でBOOTHをスキャン
-  ↓
-booth-scan.json 出力
-  ↓
-ローカルGUIツールでローカルフォルダ照合
-  ↓
-採用/非採用・複数フォルダ・手動フォルダ指定を調整
-  ↓
-KonoAssetインポートフォルダを作成
-  ↓
-KonoAssetの「データの移行」からフォルダをインポート
-```
+- Chromeの拡張機能ページでデベロッパーモードをONにし、`chrome_booth_scanner/` を「パッケージ化されていない拡張機能を読み込む」で追加します。
+- ローカルGUIツールは `python local_importer/main.py` で起動できます。Windows向けのexeが必要な場合は後述の `build_windows.bat` を使います。
 
-## KonoAsset出力形式
+## 使い方
 
-デフォルトではzip圧縮せず、次のフォルダを直接作成します。
+### 1. BOOTHページを開いてスキャンする
 
-```text
-konoasset-import-package/
-  data/
-    <asset-uuid>/
-      ...アセット実体...
-  images/
-    <asset-uuid>.jpg など
-  metadata/
-    avatars.json
-    avatarWearables.json
-    worldObjects.json
-    otherAssets.json
-```
+BOOTHのライブラリ、注文詳細、商品ページを開くと、右下に `BOOTH scan` ボタンが出ます。ライブラリページでは自動スクロールしながら一覧を回収し、注文詳細や商品ページではそのページに見えているダウンロード情報を回収します。
 
-zip圧縮は時間がかかるため、GUIの「zipも作る」をONにした場合だけ実行します。
+必要に応じて複数ページを回りながらスキャンして、保存済み履歴を増やしていきます。
+
+![BOOTHライブラリ上のスキャンボタン](images/booth_scan.png)
+
+### 2. 拡張ポップアップから `booth-scan.json` を出力する
+
+Chrome拡張のポップアップでは、次の操作ができます。
+
+- `現在ページをスキャン`: 開いているBOOTHページだけを取り込む
+- `ライブラリをスクロールスキャン`: ライブラリを自動スクロールしてまとめて取り込む
+- `booth-scan.json 出力`: 保存済みの履歴をJSONとして保存する
+- `履歴削除`: 保存済み履歴を消す
+
+保存済み件数が十分たまったら、`booth-scan.json 出力` を押してJSONを保存します。
+
+![BOOTH Scannerポップアップ](images/booth_scan_export.png)
+
+### 3. `booth-scan.json` とローカルアセット置き場を読み込む
+
+`local_importer` のGUIで、Chrome拡張から出力した `booth-scan.json` と、展開済みアセットをまとめて置いている親フォルダを指定し、`読み込み & 自動照合` を押します。
+
+左側の一覧には、BOOTH商品ごとの採用状態、スコア、候補フォルダ数、採用中のローカルフォルダが出ます。右側には現在選択中商品の候補一覧と、手動で追加したフォルダが出ます。
+
+![KonoAsset Bulk Importer](images/local_importer.png)
+
+### 4. 自動照合結果を確認して必要なら補正する
+
+照合結果はそのまま使ってもよいですが、必要なら次の操作で補正できます。
+
+- 一覧をダブルクリックして採用/非採用を切り替える
+- `高スコアのみ採用` や `すべて非採用` で一括調整する
+- 右側の候補一覧から `候補を追加` する
+- 不要な候補は `候補から外す`
+- 候補に出ていないフォルダは `実フォルダを追加` で直接指定する
+- 1商品に複数フォルダを追加する
+- 上部の一括カテゴリ、一括タグ、一括タイプを必要に応じて変更する
+
+### 5. KonoAssetインポート用フォルダを作成する
+
+出力先フォルダを指定し、必要なら `サムネイル取得` や `zipも作る` をONにして `KonoAssetフォルダ作成` を押します。
+（zipで作るは重いので、無し推奨です）
+
+### 6. KonoAssetの `データの移行` から読み込む
+
+KonoAsset側で `データの移行` を開き、手順5で作った内容に応じて次を選びます。
+
+- フォルダをそのまま作成した場合: `フォルダからインポート`
+- `zipも作る` をONにしてzipを作成した場合: `ZIPファイルからインポート`
+
+読み込み前にバックアップ推奨の表示が出るので、必要なら先にバックアップを取ってから実行してください。
+
+読み込み完了後、KonoAssetインポート用フォルダは削除してかまいません。
+
+![KonoAssetのデータ移行画面](images/KonoAsset_inport.png)
 
 ## 複数ダウンロードファイル商品の扱い
 
@@ -79,13 +109,9 @@ tags: アバター関連アセット, BOOTH
 
 ## サムネイル取得
 
-GUIの「サムネイル取得」がONの場合、ローカルアプリ側でBOOTH商品ページまたはBOOTH JSONからメイン画像URLを取得し、`images/` に保存します。
+GUIの `サムネイル取得` がONの場合、ローカルアプリ側でBOOTH商品ページまたはBOOTH JSONからメイン画像URLを取得し、`images/` に保存します。
 
 Chrome拡張側で画像URLを取得できている場合は、それも利用します。
-
-## 手動フォルダ指定
-
-ローカル候補に出ていないフォルダは、右側の「実フォルダを追加」から直接指定できます。1商品に複数フォルダを追加できます。
 
 ## Windows exeビルド
 
@@ -108,7 +134,6 @@ cd ../local_importer
 python -m py_compile main.py konoasset_importer/*.py
 PYTHONPATH=. python -m unittest discover -s tests -v
 ```
-
 
 ## v0.3.1 親子フォルダ重複防止
 
