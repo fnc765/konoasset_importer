@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <title>BOOTH Scanner</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <h1>BOOTH Scanner</h1>
+  <div id="status"></div>
+  <div class="buttons">
+    <button id="scan-current">現在ページをスキャン</button>
+    <button id="scan-scroll">ライブラリをスクロールスキャン</button>
+    <button id="export-json">booth-scan.json 出力</button>
+    <button id="clear">履歴削除</button>
+  </div>
+  <p>保存済み: <strong id="item-count">0</strong> 商品 / <strong id="file-count">0</strong> ファイル</p>
+  <div id="items"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

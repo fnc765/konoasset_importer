@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; min-width: 360px; max-width: 520px; margin: 0; padding: 14px; color: #111827; }
+h1 { margin: 0 0 10px; font-size: 18px; }
+button { margin: 4px 2px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; cursor: pointer; }
+button:hover { background: #e2e8f0; }
+#status { min-height: 20px; color: #0369a1; margin-bottom: 6px; }
+.item { border-top: 1px solid #e5e7eb; padding: 8px 0; }
+.title { font-weight: 700; }
+.meta { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }

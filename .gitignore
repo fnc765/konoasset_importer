@@ -1,0 +1,31 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Local virtualenvs
+.venv/
+venv/
+.env
+
+# Python build outputs
+build/
+dist/
+*.egg-info/
+
+# Node / extension temp files
+node_modules/
+npm-debug.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated KonoAsset packages / plans
+konoasset-import-package*/
+konoasset-import*.zip
+booth-scan*.json
+match-plan*.json
