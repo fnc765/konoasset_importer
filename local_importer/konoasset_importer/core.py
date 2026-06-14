@@ -391,6 +391,32 @@ def _dedupe_selected(row: MatchRow) -> None:
         row.adopted = False
 
 
+def cross_row_selection_conflicts(rows: List[MatchRow], row_index: int, abs_path: str) -> List[Dict[str, Any]]:
+    conflicts: List[Dict[str, Any]] = []
+    for i, other in enumerate(rows):
+        if i == row_index:
+            continue
+        matches = []
+        for idx in other.selected_indices:
+            if not (0 <= idx < len(other.candidates)):
+                continue
+            selected = other.candidates[idx]
+            if _is_same_or_nested(selected.local.absolute_path, abs_path):
+                matches.append({
+                    'candidateIndex': idx,
+                    'relativePath': selected.local.relative_path,
+                    'absolutePath': selected.local.absolute_path,
+                })
+        if matches:
+            conflicts.append({
+                'rowIndex': i,
+                'boothItemId': other.booth.booth_item_id,
+                'productTitle': other.booth.product_title,
+                'paths': matches,
+            })
+    return conflicts
+
+
 def _remove_local_from_other_rows(rows: List[MatchRow], row_index: int, abs_path: str) -> None:
     for i, other in enumerate(rows):
         if i == row_index:

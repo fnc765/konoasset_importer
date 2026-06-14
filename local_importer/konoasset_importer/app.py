@@ -13,7 +13,9 @@ from .core import (
     add_manual_folder,
     apply_manual_selection,
     candidate_relation,
+    create_local_candidate_from_path,
     create_konoasset_import_package,
+    cross_row_selection_conflicts,
     export_plan,
     load_booth_scan,
     match_items,
@@ -252,6 +254,27 @@ class KonoAssetBulkImporter(tk.Tk):
         cand_sel = self.candidate_list.curselection()
         return int(cand_sel[0]) if cand_sel else None
 
+    def _confirm_cross_row_conflicts(self, row_index: int, abs_path: str, display_path: str) -> bool:
+        conflicts = cross_row_selection_conflicts(self.rows, row_index, abs_path)
+        if not conflicts:
+            return True
+        lines = [
+            f'追加対象: {display_path}',
+            '',
+            'この追加を続けると、次の商品の選択済みフォルダが外れます。',
+            '',
+        ]
+        for conflict in conflicts:
+            title = conflict['productTitle'] or '(商品名なし)'
+            paths = conflict.get('paths') or []
+            path_text = ', '.join(path['relativePath'] for path in paths[:3])
+            if len(paths) > 3:
+                path_text += f', 他{len(paths) - 3}件'
+            lines.append(f"・{conflict['boothItemId']} | {title}")
+            lines.append(f"  外れるフォルダ: {path_text}")
+        lines.extend(['', '続行しますか？'])
+        return messagebox.askyesno('他行の選択が外れます', '\n'.join(lines))
+
     def toggle_candidate_selection(self):
         idx = self.current_index()
         cand_idx = self._selected_candidate_index()
@@ -277,6 +300,10 @@ class KonoAssetBulkImporter(tk.Tk):
             relation = candidate_relation(self.rows[idx], cand_idx)
             if relation.get('state') == 'coveredByParent':
                 self.status.set(f"親フォルダが追加済みのため、子フォルダは追加しません: {relation.get('parentPath')}")
+                return
+            candidate = self.rows[idx].candidates[cand_idx]
+            if not self._confirm_cross_row_conflicts(idx, candidate.local.absolute_path, candidate.local.relative_path):
+                self.status.set(f"候補追加をキャンセルしました: {candidate.local.relative_path}")
                 return
             apply_manual_selection(self.rows, idx, cand_idx, add=True)
             self.refresh_tree()
@@ -310,7 +337,12 @@ class KonoAssetBulkImporter(tk.Tk):
         if not path:
             return
         try:
-            add_manual_folder(self.rows, idx, path, root=self.local_root_path.get().strip() or None)
+            root = self.local_root_path.get().strip() or None
+            local = create_local_candidate_from_path(path, root=root, manual=True)
+            if not self._confirm_cross_row_conflicts(idx, local.absolute_path, local.relative_path):
+                self.status.set(f"実フォルダ追加をキャンセルしました: {local.relative_path}")
+                return
+            add_manual_folder(self.rows, idx, path, root=root)
             self.refresh_tree()
             self.tree.selection_set(str(idx))
             self.on_row_select()
